@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	netHTTP "net/http"
-	"net/url"
 	"strings"
 	"time"
 
@@ -177,19 +176,13 @@ func metadataHARMiddleware(collector *har.Collector) middlewares.Middleware {
 	return func(next netHTTP.RoundTripper) netHTTP.RoundTripper {
 		return middlewares.RoundTripperFunc(func(req *netHTTP.Request) (*netHTTP.Response, error) {
 			started := time.Now()
-			entry := &har.Entry{
-				StartedDateTime: started.UTC().Format(time.RFC3339),
-				Request: har.Request{
-					Method:      req.Method,
-					URL:         req.URL.String(),
-					HTTPVersion: harHTTPVersion(req.Proto),
-					Cookies:     []har.Cookie{},
-					Headers:     toHARHeaders(logger.SanitizeHeaders(req.Header)),
-					QueryString: toHARQueryString(req.URL.Query()),
-					HeadersSize: -1,
-					BodySize:    -1,
-				},
-			}
+			request := har.RedactRequest(req.URL, req.Header, collector.Config)
+			request.Method = req.Method
+			request.HTTPVersion = harHTTPVersion(req.Proto)
+			request.Cookies = []har.Cookie{}
+			request.HeadersSize = -1
+			request.BodySize = -1
+			entry := &har.Entry{StartedDateTime: started.UTC().Format(time.RFC3339), Request: request}
 
 			waitStart := time.Now()
 			resp, err := next.RoundTrip(req)
@@ -236,16 +229,6 @@ func toHARHeaders(h netHTTP.Header) []har.Header {
 		}
 	}
 	return headers
-}
-
-func toHARQueryString(q url.Values) []har.QueryString {
-	qs := make([]har.QueryString, 0, len(q))
-	for k, vs := range q {
-		for _, v := range vs {
-			qs = append(qs, har.QueryString{Name: k, Value: v})
-		}
-	}
-	return qs
 }
 
 func harHTTPVersion(proto string) string {
