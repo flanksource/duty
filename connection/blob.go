@@ -10,12 +10,12 @@ import (
 	"github.com/Azure/azure-sdk-for-go/sdk/storage/azblob"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/flanksource/commons/logger"
+	"github.com/flanksource/commons/logger/httpretty"
 	"github.com/flanksource/duty/artifact"
 	artifactFS "github.com/flanksource/duty/artifact/fs"
 	"github.com/flanksource/duty/context"
 	"github.com/flanksource/duty/models"
 	"github.com/flanksource/duty/types"
-	"github.com/henvic/httpretty"
 )
 
 var blobsLogger = logger.GetLogger("blobs")

@@ -33,7 +33,7 @@ require (
 	github.com/fergusstrange/embedded-postgres v1.34.0
 	github.com/flanksource/artifacts v1.0.24
 	github.com/flanksource/clicky v1.21.55
-	github.com/flanksource/commons v1.56.0
+	github.com/flanksource/commons v1.56.1-0.20261223134848-802ff20f45a4
 	github.com/flanksource/deps v1.0.40
 	github.com/flanksource/gomplate/v3 v3.24.91
 	github.com/flanksource/is-healthy v1.0.90
@@ -49,7 +49,6 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/gorilla/websocket v1.5.4-0.20250319132907-e064f32e3674
 	github.com/hashicorp/hcl/v2 v2.24.0
-	github.com/henvic/httpretty v0.1.4
 	github.com/hexops/gotextdiff v1.0.3
 	github.com/invopop/jsonschema v0.14.0
 	github.com/itchyny/gojq v0.12.19

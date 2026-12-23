@@ -7,17 +7,15 @@ import (
 	"net/http"
 	netURL "net/url"
 	"os"
-	"regexp"
 	"strings"
 	"time"
 
-	"github.com/flanksource/commons/console"
 	"github.com/flanksource/commons/files"
 	"github.com/flanksource/commons/har"
 	"github.com/flanksource/commons/http/middlewares"
 	"github.com/flanksource/commons/logger"
+	"github.com/flanksource/commons/logger/httpretty"
 	"github.com/flanksource/duty/cache"
-	"github.com/henvic/httpretty"
 	"github.com/samber/lo"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
@@ -29,12 +27,6 @@ import (
 )
 
 var Nil = fake.NewClientset()
-
-var sensitiveUrls = []*regexp.Regexp{
-	regexp.MustCompile("/api/v1/namespaces/.*/secrets"),
-	regexp.MustCompile("/api/v1/namespaces/.*/connections"),
-	regexp.MustCompile("/api/v1/namespaces/.*/serviceaccounts/default/token"),
-}
 
 func NewClient(log logger.Logger, kubeconfigPaths ...string) (kubernetes.Interface, *rest.Config, error) {
 	return NewClientWithCollector(log, nil, kubeconfigPaths...)
@@ -190,15 +182,6 @@ func trace(clogger logger.Logger, config *rest.Config) *rest.Config {
 		config.WrapTransport = func(rt http.RoundTripper) http.RoundTripper {
 			return logger.RoundTripper(rt)
 		}
-		logger.SetFilter(func(r *http.Request) (bool, error) {
-			for _, url := range sensitiveUrls {
-				if url.MatchString(r.URL.Path) {
-					clogger.Tracef("%s %s (Skipping sensitive URL)", console.Greenf("%s", r.Method), r.URL.Path)
-					return true, nil
-				}
-			}
-			return false, nil
-		})
 	}
 	return config
 }
