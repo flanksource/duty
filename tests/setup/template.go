@@ -14,7 +14,6 @@ import (
 	"github.com/flanksource/duty/context"
 	dutyKubernetes "github.com/flanksource/duty/kubernetes"
 	"github.com/flanksource/duty/shutdown"
-	"github.com/flanksource/duty/telemetry"
 	"github.com/flanksource/duty/tests/fixtures/dummy"
 	"github.com/onsi/ginkgo/v2"
 	v1 "k8s.io/api/core/v1"
@@ -58,7 +57,7 @@ func SetupTemplate(opts SetupOpts) []byte {
 		logger.Errorf("Failed to load test properties: %v", err)
 	}
 
-	defer telemetry.InitTracer()
+	startTracer()
 
 	var port int
 	if val, ok := os.LookupEnv(TEST_DB_PORT); ok {
@@ -114,7 +113,7 @@ func SetupTemplate(opts SetupOpts) []byte {
 	if opts.DummyData {
 		dummyData = dummy.GetStaticDummyData(ctx.DB())
 		if err := dummyData.Delete(ctx.DB()); err != nil {
-			logger.Errorf(err.Error())
+			logger.Errorf("%s", err.Error())
 		}
 		if err := dummyData.Populate(ctx); err != nil {
 			panic(fmt.Sprintf("failed to populate dummy data: %v", err))

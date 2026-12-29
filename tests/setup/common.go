@@ -1,6 +1,7 @@
 package setup
 
 import (
+	gocontext "context"
 	"database/sql"
 	"fmt"
 	"net/http"
@@ -119,7 +120,7 @@ func findFileInPath(filename string, depth int) string {
 	paths := strings.Split(path.Dir(filename), "/")
 	for i := len(paths); i >= len(paths)-depth; i-- {
 		file := "/" + path.Join(append(paths[:i], base)...)
-		logger.Infof(file)
+		logger.Infof("%s", file)
 		if _, err := os.Stat(file); err == nil {
 			return file
 		}
@@ -138,12 +139,23 @@ func BeforeSuiteFn(args ...interface{}) context.Context {
 	return ctx
 }
 
+// startTracer keeps tracing on until shutdown, because the setup functions
+// return before any spec runs.
+func startTracer() {
+	stop := telemetry.InitTracer()
+	shutdown.AddHookWithPriority("tracer", shutdown.PriorityCritical, func() {
+		if err := stop(gocontext.Background()); err != nil {
+			logger.Errorf("failed to stop the tracer: %v", err)
+		}
+	})
+}
+
 func SetupDB(dbName string, args ...interface{}) (context.Context, error) {
 	if err := properties.LoadFile(findFileInPath("test.properties", 2)); err != nil {
 		logger.Errorf("Failed to load test properties: %v", err)
 	}
 
-	defer telemetry.InitTracer()
+	startTracer()
 
 	importDummyData := true
 	dbOptions := []duty.StartOption{duty.DisablePostgrest, duty.RunMigrations}
@@ -223,7 +235,7 @@ func SetupDB(dbName string, args ...interface{}) (context.Context, error) {
 	if importDummyData {
 		dummyData = dummy.GetStaticDummyData(ctx.DB())
 		if err := dummyData.Delete(ctx.DB()); err != nil {
-			logger.Errorf(err.Error())
+			logger.Errorf("%s", err.Error())
 		}
 		err = dummyData.Populate(ctx)
 		if err != nil {
