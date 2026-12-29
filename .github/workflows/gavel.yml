@@ -72,7 +72,7 @@ jobs:
             -vvvvv test
             --lint --lint-timeout=15m
             --framework ginkgo
-            --extra-args --label-filter=!e2e
+            --extra-args --ginkgo.label-filter=!e2e
             --ignore ./bench
             --ignore ./hack
             --ignore ./specs
