@@ -28,7 +28,7 @@ jobs:
       DUTY_DB_CREATE: "false"
     steps:
       - name: Install deps
-        uses: flanksource/deps@1e2d3aa46edc0971b3b3a15e3fb35ed252304aeb # v1.0.35
+        uses: flanksource/deps@eee768ba71c0c670b9d945b806f23f24c1e43d55 # v1.0.74
         with:
           tools: |
             bun
@@ -48,25 +48,28 @@ jobs:
           path: |
             ~/go/pkg/mod
             ~/.cache/go-build
-          key: cache-go-1.26.x-${{ hashFiles('**/go.sum') }}
+          key: cache-go-1.27.x-${{ hashFiles('**/go.sum') }}
           restore-keys: |
-            cache-go-1.26.x-
+            cache-go-1.27.x-
 
       - name: Install golangci-lint
         run: |
           set -euo pipefail
           mkdir -p "$GITHUB_WORKSPACE/.bin"
           rm -f "$GITHUB_WORKSPACE/.bin/gavel"
-          GOBIN="$GITHUB_WORKSPACE/.bin" go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.11.3
+          GOBIN="$GITHUB_WORKSPACE/.bin" go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
           file "$GITHUB_WORKSPACE/.bin/golangci-lint"
           "$GITHUB_WORKSPACE/.bin/golangci-lint" version
           echo "$GITHUB_WORKSPACE/.bin" >> "$GITHUB_PATH"
 
-      - uses: flanksource/gavel@1632f718fbd850658c4a04818b800991039f1b74 # v0.0.46
+      - uses: flanksource/gavel@b23a955b382e4237915be28de57ed44ecfeb0df5 # v0.0.288
         with:
-          version: v0.0.43
+          version: v0.0.288
+          timeout-minutes: "40"
+          checks: "false"
+          comment: "true"
           args: >-
-            -vvvvv test --bench=false
+            -vvvvv test
             --lint --lint-timeout=15m
             --framework ginkgo
             --extra-args --label-filter=!e2e

@@ -35,7 +35,7 @@ jobs:
           --health-retries 5
     steps:
       - name: Install deps
-        uses: flanksource/deps@1e2d3aa46edc0971b3b3a15e3fb35ed252304aeb # v1.0.35
+        uses: flanksource/deps@eee768ba71c0c670b9d945b806f23f24c1e43d55 # v1.0.74
         with:
           tools: |
             bun
