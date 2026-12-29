@@ -9,15 +9,16 @@ import (
 
 func TestDedupConfigChanges(t *testing.T) {
 	configID := "dae6b3f5-bc26-48ac-8ad4-06e5efbb2a7d"
+	existingID := "8b9d2659-7a11-46ff-bdff-1c4e8964c437"
 	abcKey := ChangeFingerprintCacheKey(configID, "abc")
-	ChangeCacheByFingerprint.Set(abcKey, "8b9d2659-7a11-46ff-bdff-1c4e8964c437", time.Hour)
+	ChangeCacheByFingerprint.Set(abcKey, existingID, time.Hour)
 	defer func() {
 		ChangeCacheByFingerprint.Delete(abcKey)
 		ChangeCacheByFingerprint.Delete(ChangeFingerprintCacheKey(configID, "xyz"))
 	}()
 
 	changes := []*ConfigChange{
-		{ID: "8b9d2659-7a11-46ff-bdff-1c4e8964c437", Fingerprint: lo.ToPtr("abc"), ConfigID: configID, Summary: "first", Count: 1},
+		{ID: existingID, Fingerprint: lo.ToPtr("abc"), ConfigID: configID, Summary: "first", Count: 1},
 		{ID: "new-1", Fingerprint: lo.ToPtr("abc"), ConfigID: configID, Summary: "second", Count: 1},
 		{ID: "new-2", Fingerprint: lo.ToPtr("abc"), ConfigID: configID, Summary: "third", Count: 1},
 		{ID: "01eda583-3f5e-4c44-851f-93ac73272b92", Fingerprint: lo.ToPtr("xyz"), ConfigID: configID, Summary: "different", Count: 1},
@@ -33,7 +34,7 @@ func TestDedupConfigChanges(t *testing.T) {
 	if len(deduped) != 1 {
 		t.Fatalf("expected one deduped change, got %#v", deduped)
 	}
-	if deduped[0].Change.ID != "8b9d2659-7a11-46ff-bdff-1c4e8964c437" {
+	if deduped[0].Change.ID != existingID {
 		t.Fatalf("expected existing change id, got %s", deduped[0].Change.ID)
 	}
 	if deduped[0].CountIncrement != 3 {
