@@ -268,6 +268,10 @@ func (h HTTPConnection) GetEndpoint() string {
 func (h *HTTPConnection) Hydrate(ctx ConnectionContext, namespace string) (*HTTPConnection, error) {
 
 	logger.V(6).Infof("hydrating HTTP connection: %s", h.Pretty().ANSI())
+	if err := h.RejectNTLM(); err != nil {
+		return h, err
+	}
+
 	var err error
 	if h.ConnectionName != "" {
 		existing := *h
@@ -413,6 +417,10 @@ func (h HTTPConnection) TransportWithContext(ctx any, opts ...types.ClientOption
 }
 
 func (h HTTPConnection) transport() (netHTTP.RoundTripper, error) {
+	if err := h.RejectNTLM(); err != nil {
+		return nil, err
+	}
+
 	base, ok := netHTTP.DefaultTransport.(*netHTTP.Transport)
 	if !ok {
 		base = &netHTTP.Transport{}
@@ -476,6 +484,10 @@ func (rt *httpConnectionRoundTripper) RoundTrip(req *netHTTP.Request) (*netHTTP.
 
 // CreateHTTPClient requires a hydrated connection
 func CreateHTTPClient(ctx ConnectionContext, conn HTTPConnection, opts ...types.ClientOption) (*http.Client, error) {
+	if err := conn.RejectNTLM(); err != nil {
+		return nil, err
+	}
+
 	o := types.NewClientOptions(opts...)
 	feature := o.Feature
 	if feature == "" {
