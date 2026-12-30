@@ -1157,6 +1157,46 @@ var _ = ginkgo.Describe("Config Analysis Resource Selector", func() {
 	})
 })
 
+// A transaction has one connection, which can only run one query at a time.
+var _ = ginkgo.Describe("SearchResources in a row-level security transaction", func() {
+	search := func(request query.SearchResourcesRequest) *query.SearchResourcesResponse {
+		ginkgo.GinkgoHelper()
+		var response *query.SearchResourcesResponse
+		err := DefaultContext.Transaction(func(ctx context.Context, _ trace.Span) error {
+			payload := &rls.Payload{Config: rls.AllRows(), Playbook: rls.AllRows()}
+			if err := payload.SetPostgresSessionRLS(ctx.DB()); err != nil {
+				return err
+			}
+			var err error
+			response, err = query.SearchResources(ctx.WithRLSPayload(payload), request)
+			return err
+		})
+		Expect(err).ToNot(HaveOccurred())
+		return response
+	}
+
+	insights := []types.ResourceSelector{{Search: "analyzer=rds-port-exposed"}}
+
+	ginkgo.It("searches one type", func() {
+		for range 50 {
+			Expect(search(query.SearchResourcesRequest{ConfigAnalysis: insights}).ConfigAnalysis).To(HaveLen(1))
+		}
+	})
+
+	ginkgo.It("searches several types", func() {
+		for range 50 {
+			response := search(query.SearchResourcesRequest{
+				ConfigAnalysis: insights,
+				Configs:        []types.ResourceSelector{{ID: dummy.EKSCluster.ID.String()}},
+				Playbooks:      []types.ResourceSelector{{ID: dummy.EchoConfig.ID.String()}},
+			})
+			Expect(response.ConfigAnalysis).To(HaveLen(1))
+			Expect(response.Configs).To(HaveLen(1))
+			Expect(response.Playbooks).To(HaveLen(1))
+		}
+	})
+})
+
 var _ = ginkgo.Describe("Resoure Selector with PEG", ginkgo.Ordered, func() {
 	ginkgo.BeforeAll(func() {
 		_ = query.SyncConfigCache(DefaultContext)
