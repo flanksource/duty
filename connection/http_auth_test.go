@@ -2,6 +2,7 @@ package connection
 
 import (
 	gocontext "context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -10,6 +11,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	ginkgo "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+
+	"github.com/flanksource/duty/models"
 )
 
 func TestHTTPAuth(t *testing.T) {
@@ -60,4 +63,45 @@ var _ = ginkgo.Describe("AWS SigV4", func() {
 		Expect(response.Body.Close()).To(Succeed())
 		expectSigned()
 	})
+})
+
+var _ = ginkgo.Describe("NTLM", func() {
+	for _, field := range []string{"ntlm", "ntlmv2"} {
+		ginkgo.Describe(field, func() {
+			var conn HTTPConnection
+
+			ginkgo.BeforeEach(func() {
+				conn = HTTPConnection{}
+				spec := `{"url": "http://example.com", "username": {"value": "user"}, "password": {"value": "pass"}, "` + field + `": true}`
+				Expect(json.Unmarshal([]byte(spec), &conn)).To(Succeed())
+			})
+
+			rejected := MatchError(ContainSubstring("ntlm and ntlmv2 are no longer supported"))
+
+			ginkgo.It("is rejected when hydrating", func() {
+				_, err := conn.Hydrate(mockConnectionContext{Context: gocontext.Background()}, "default")
+				Expect(err).To(rejected)
+			})
+
+			ginkgo.It("is rejected when the credentials come from a named connection", func() {
+				ctx := mockConnectionContext{Context: gocontext.Background(), connection: &models.Connection{
+					Type: models.ConnectionTypeHTTP, URL: "http://example.com", Username: "user", Password: "pass",
+				}}
+				named := HTTPConnection{ConnectionName: "connection://http"}
+				named.NTLM, named.NTLMV2 = conn.NTLM, conn.NTLMV2
+				_, err := named.Hydrate(ctx, "default")
+				Expect(err).To(rejected)
+			})
+
+			ginkgo.It("is rejected by the client", func() {
+				_, err := CreateHTTPClient(nil, conn)
+				Expect(err).To(rejected)
+			})
+
+			ginkgo.It("is rejected by the transport", func() {
+				_, err := conn.Transport()
+				Expect(err).To(rejected)
+			})
+		})
+	}
 })
