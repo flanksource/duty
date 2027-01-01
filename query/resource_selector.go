@@ -12,7 +12,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/patrickmn/go-cache"
 	"github.com/samber/lo"
-	"golang.org/x/sync/errgroup"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 	"k8s.io/apimachinery/pkg/selection"
@@ -120,186 +119,190 @@ func SearchResources(ctx context.Context, req SearchResourcesRequest) (*SearchRe
 		req.Limit = 100
 	}
 
-	eg, _ := errgroup.WithContext(ctx)
-	eg.Go(func() error {
-		if items, err := FindCanaries(ctx, req.Limit, req.Canaries...); err != nil {
-			return err
-		} else {
-			for i := range items {
-				resource := SelectedResource{
-					ID:        items[i].GetID(),
-					Agent:     items[i].AgentID.String(),
-					Tags:      items[i].Labels,
-					Name:      items[i].GetName(),
-					Namespace: items[i].GetNamespace(),
-					Type:      items[i].GetType(),
+	// One at a time: ctx may be a transaction, whose single connection cannot run queries concurrently.
+	searches := []func() error{
+		func() error {
+			if items, err := FindCanaries(ctx, req.Limit, req.Canaries...); err != nil {
+				return err
+			} else {
+				for i := range items {
+					resource := SelectedResource{
+						ID:        items[i].GetID(),
+						Agent:     items[i].AgentID.String(),
+						Tags:      items[i].Labels,
+						Name:      items[i].GetName(),
+						Namespace: items[i].GetNamespace(),
+						Type:      items[i].GetType(),
+					}
+					req.setTimestamps(&resource, &items[i].CreatedAt, items[i].UpdatedAt, items[i].DeletedAt)
+					output.Canaries = append(output.Canaries, resource)
 				}
-				req.setTimestamps(&resource, &items[i].CreatedAt, items[i].UpdatedAt, items[i].DeletedAt)
-				output.Canaries = append(output.Canaries, resource)
 			}
-		}
 
-		return nil
-	})
+			return nil
+		},
 
-	eg.Go(func() error {
-		if items, err := FindConfigsByResourceSelector(ctx, req.Limit, req.Configs...); err != nil {
-			return err
-		} else {
-			for i := range items {
-				resource := SelectedResource{
-					ID:        items[i].GetID(),
-					Agent:     items[i].AgentID.String(),
-					Tags:      items[i].Tags,
-					Name:      items[i].GetName(),
-					Namespace: items[i].GetNamespace(),
-					Type:      items[i].GetType(),
-					Health:    string(lo.FromPtr(items[i].Health)),
-					Status:    lo.FromPtr(items[i].Status),
+		func() error {
+			if items, err := FindConfigsByResourceSelector(ctx, req.Limit, req.Configs...); err != nil {
+				return err
+			} else {
+				for i := range items {
+					resource := SelectedResource{
+						ID:        items[i].GetID(),
+						Agent:     items[i].AgentID.String(),
+						Tags:      items[i].Tags,
+						Name:      items[i].GetName(),
+						Namespace: items[i].GetNamespace(),
+						Type:      items[i].GetType(),
+						Health:    string(lo.FromPtr(items[i].Health)),
+						Status:    lo.FromPtr(items[i].Status),
+					}
+					req.setTimestamps(&resource, &items[i].CreatedAt, items[i].UpdatedAt, items[i].DeletedAt)
+					output.Configs = append(output.Configs, resource)
 				}
-				req.setTimestamps(&resource, &items[i].CreatedAt, items[i].UpdatedAt, items[i].DeletedAt)
-				output.Configs = append(output.Configs, resource)
 			}
-		}
 
-		return nil
-	})
+			return nil
+		},
 
-	eg.Go(func() error {
-		if items, err := FindComponents(ctx, req.Limit, req.Components...); err != nil {
-			return err
-		} else {
-			for i := range items {
-				resource := SelectedResource{
-					ID:        items[i].GetID(),
-					Agent:     items[i].AgentID.String(),
-					Tags:      items[i].Labels,
-					Name:      items[i].GetName(),
-					Namespace: items[i].GetNamespace(),
-					Type:      items[i].GetType(),
-					Health:    string(lo.FromPtr(items[i].Health)),
-					Status:    string(items[i].Status),
+		func() error {
+			if items, err := FindComponents(ctx, req.Limit, req.Components...); err != nil {
+				return err
+			} else {
+				for i := range items {
+					resource := SelectedResource{
+						ID:        items[i].GetID(),
+						Agent:     items[i].AgentID.String(),
+						Tags:      items[i].Labels,
+						Name:      items[i].GetName(),
+						Namespace: items[i].GetNamespace(),
+						Type:      items[i].GetType(),
+						Health:    string(lo.FromPtr(items[i].Health)),
+						Status:    string(items[i].Status),
+					}
+					req.setTimestamps(&resource, &items[i].CreatedAt, items[i].UpdatedAt, items[i].DeletedAt)
+					output.Components = append(output.Components, resource)
 				}
-				req.setTimestamps(&resource, &items[i].CreatedAt, items[i].UpdatedAt, items[i].DeletedAt)
-				output.Components = append(output.Components, resource)
 			}
-		}
 
-		return nil
-	})
+			return nil
+		},
 
-	eg.Go(func() error {
-		if items, err := FindChecks(ctx, req.Limit, req.Checks...); err != nil {
-			return err
-		} else {
-			for i := range items {
-				resource := SelectedResource{
-					ID:        items[i].GetID(),
-					Agent:     items[i].AgentID.String(),
-					Icon:      items[i].Icon,
-					Tags:      items[i].Labels,
-					Name:      items[i].GetName(),
-					Namespace: items[i].GetNamespace(),
-					Type:      items[i].GetType(),
-					Health:    lo.Ternary(items[i].Status == models.CheckStatusHealthy, "healthy", "unhealthy"),
+		func() error {
+			if items, err := FindChecks(ctx, req.Limit, req.Checks...); err != nil {
+				return err
+			} else {
+				for i := range items {
+					resource := SelectedResource{
+						ID:        items[i].GetID(),
+						Agent:     items[i].AgentID.String(),
+						Icon:      items[i].Icon,
+						Tags:      items[i].Labels,
+						Name:      items[i].GetName(),
+						Namespace: items[i].GetNamespace(),
+						Type:      items[i].GetType(),
+						Health:    lo.Ternary(items[i].Status == models.CheckStatusHealthy, "healthy", "unhealthy"),
+					}
+					req.setTimestamps(&resource, items[i].CreatedAt, items[i].UpdatedAt, items[i].DeletedAt)
+					output.Checks = append(output.Checks, resource)
 				}
-				req.setTimestamps(&resource, items[i].CreatedAt, items[i].UpdatedAt, items[i].DeletedAt)
-				output.Checks = append(output.Checks, resource)
 			}
-		}
 
-		return nil
-	})
+			return nil
+		},
 
-	eg.Go(func() error {
-		if items, err := FindConfigChangesByResourceSelector(ctx, req.Limit, req.ConfigChanges...); err != nil {
-			return err
-		} else {
-			for i := range items {
-				agentID := ""
-				if items[i].AgentID != nil {
-					agentID = items[i].AgentID.String()
+		func() error {
+			if items, err := FindConfigChangesByResourceSelector(ctx, req.Limit, req.ConfigChanges...); err != nil {
+				return err
+			} else {
+				for i := range items {
+					agentID := ""
+					if items[i].AgentID != nil {
+						agentID = items[i].AgentID.String()
+					}
+					resource := SelectedResource{
+						ID:        items[i].GetID(),
+						Agent:     agentID,
+						Name:      items[i].GetName(),
+						Namespace: items[i].GetNamespace(),
+						Type:      items[i].GetType(),
+					}
+					req.setTimestamps(&resource, items[i].CreatedAt, nil, nil)
+					output.ConfigChanges = append(output.ConfigChanges, resource)
 				}
-				resource := SelectedResource{
-					ID:        items[i].GetID(),
-					Agent:     agentID,
-					Name:      items[i].GetName(),
-					Namespace: items[i].GetNamespace(),
-					Type:      items[i].GetType(),
-				}
-				req.setTimestamps(&resource, items[i].CreatedAt, nil, nil)
-				output.ConfigChanges = append(output.ConfigChanges, resource)
 			}
-		}
 
-		return nil
-	})
+			return nil
+		},
 
-	eg.Go(func() error {
-		if items, err := FindConfigAnalysisByResourceSelector(ctx, req.Limit, req.ConfigAnalysis...); err != nil {
-			return err
-		} else {
-			for i := range items {
-				var severity *string
-				if s := string(items[i].Severity); s != "" {
-					severity = &s
+		func() error {
+			if items, err := FindConfigAnalysisByResourceSelector(ctx, req.Limit, req.ConfigAnalysis...); err != nil {
+				return err
+			} else {
+				for i := range items {
+					var severity *string
+					if s := string(items[i].Severity); s != "" {
+						severity = &s
+					}
+					resource := SelectedResource{
+						ID:       items[i].ID.String(),
+						Name:     items[i].Analyzer,
+						Type:     string(items[i].AnalysisType),
+						Status:   items[i].Status,
+						Severity: severity,
+					}
+					req.setTimestamps(&resource, items[i].FirstObserved, items[i].LastObserved, nil)
+					output.ConfigAnalysis = append(output.ConfigAnalysis, resource)
 				}
-				resource := SelectedResource{
-					ID:       items[i].ID.String(),
-					Name:     items[i].Analyzer,
-					Type:     string(items[i].AnalysisType),
-					Status:   items[i].Status,
-					Severity: severity,
-				}
-				req.setTimestamps(&resource, items[i].FirstObserved, items[i].LastObserved, nil)
-				output.ConfigAnalysis = append(output.ConfigAnalysis, resource)
 			}
-		}
 
-		return nil
-	})
+			return nil
+		},
 
-	eg.Go(func() error {
-		if items, err := FindPlaybooksByResourceSelector(ctx, req.Limit, req.Playbooks...); err != nil {
-			return err
-		} else {
-			for i := range items {
-				resource := SelectedResource{
-					ID:        items[i].GetID(),
-					Name:      items[i].GetName(),
-					Namespace: items[i].GetNamespace(),
-					Type:      items[i].GetType(),
-					Icon:      items[i].Icon,
+		func() error {
+			if items, err := FindPlaybooksByResourceSelector(ctx, req.Limit, req.Playbooks...); err != nil {
+				return err
+			} else {
+				for i := range items {
+					resource := SelectedResource{
+						ID:        items[i].GetID(),
+						Name:      items[i].GetName(),
+						Namespace: items[i].GetNamespace(),
+						Type:      items[i].GetType(),
+						Icon:      items[i].Icon,
+					}
+					req.setTimestamps(&resource, &items[i].CreatedAt, &items[i].UpdatedAt, items[i].DeletedAt)
+					output.Playbooks = append(output.Playbooks, resource)
 				}
-				req.setTimestamps(&resource, &items[i].CreatedAt, &items[i].UpdatedAt, items[i].DeletedAt)
-				output.Playbooks = append(output.Playbooks, resource)
 			}
-		}
 
-		return nil
-	})
+			return nil
+		},
 
-	eg.Go(func() error {
-		if items, err := FindConnectionsByResourceSelector(ctx, req.Limit, req.Connections...); err != nil {
-			return err
-		} else {
-			for i := range items {
-				resource := SelectedResource{
-					ID:        items[i].GetID(),
-					Name:      items[i].GetName(),
-					Namespace: items[i].GetNamespace(),
-					Type:      items[i].GetType(),
+		func() error {
+			if items, err := FindConnectionsByResourceSelector(ctx, req.Limit, req.Connections...); err != nil {
+				return err
+			} else {
+				for i := range items {
+					resource := SelectedResource{
+						ID:        items[i].GetID(),
+						Name:      items[i].GetName(),
+						Namespace: items[i].GetNamespace(),
+						Type:      items[i].GetType(),
+					}
+					req.setTimestamps(&resource, &items[i].CreatedAt, &items[i].UpdatedAt, nil)
+					output.Connections = append(output.Connections, resource)
 				}
-				req.setTimestamps(&resource, &items[i].CreatedAt, &items[i].UpdatedAt, nil)
-				output.Connections = append(output.Connections, resource)
 			}
+
+			return nil
+		},
+	}
+
+	for _, search := range searches {
+		if err := search(); err != nil {
+			return nil, err
 		}
-
-		return nil
-	})
-
-	if err := eg.Wait(); err != nil {
-		return nil, err
 	}
 
 	return &output, nil
