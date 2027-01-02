@@ -1166,6 +1166,9 @@ var _ = ginkgo.Describe("Resoure Selector with PEG", ginkgo.Ordered, func() {
 	})
 
 	// = , != , item in list, item not in list, prefix, suffix, date operations (created_at, updated_at), agent query
+	// sinceFlux is a date relative to now from a month before the flux component was created, which is years after the others.
+	sinceFlux := fmt.Sprintf("now-%dd", int(time.Since(dummy.FluxComponent.CreatedAt).Hours()/24)+30)
+
 	testData := []struct {
 		description string
 		query       string
@@ -1272,20 +1275,14 @@ var _ = ginkgo.Describe("Resoure Selector with PEG", ginkgo.Ordered, func() {
 			resource:    "component",
 		},
 		{
-			// This tests now-t feature of date time
-			// If this test fails, adjust relative time in query
-			// for the expected result
 			description: "component created_at now query",
-			query:       `created_at>now-1y`,
+			query:       "created_at>" + sinceFlux,
 			expectedIDs: []uuid.UUID{dummy.FluxComponent.ID},
 			resource:    "component",
 		},
 		{
-			// This tests now-t feature of date time
-			// If this test fails, adjust relative time in query
-			// for the expected result
 			description: "component created_at now query with quotes",
-			query:       `created_at>"now-2y"`,
+			query:       fmt.Sprintf("created_at>%q", sinceFlux),
 			expectedIDs: []uuid.UUID{dummy.FluxComponent.ID},
 			resource:    "component",
 		},
